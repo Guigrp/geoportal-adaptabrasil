@@ -348,7 +348,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <strong>Regiões, estados e municípios</strong>
-      <input class="search-input" id="ufSearch" type="search" placeholder="Buscar UF ou município" />
+      <input class="search-input" id="ufSearch" type="search" placeholder="Buscar UF ou município (ex.: Ribeirão Preto/SP)..." />
       <div class="regions-grid">
         <button class="btn-sm" data-region="Norte" type="button">Norte</button>
         <button class="btn-sm" data-region="Nordeste" type="button">Nordeste</button>
@@ -356,6 +356,9 @@
         <button class="btn-sm" data-region="Sudeste" type="button">Sudeste</button>
         <button class="btn-sm" data-region="Sul" type="button">Sul</button>
         <button class="btn-sm" id="btnSelectAll" type="button">Todos</button>
+      </div>
+      <div class="actions-row">
+        <button class="btn-sm" id="btnClear" type="button">Limpar tudo</button>
       </div>
     </div>
     <div class="uf-list" id="ufList"></div>
