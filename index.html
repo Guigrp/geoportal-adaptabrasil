@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geoportal AdaptaBrasil — Filtro por UF</title>
+  <title>Geoportal AdaptaBrasil — Regiões e UFs</title>
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -17,7 +17,7 @@
       width: 100%;
       height: 100%;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #0f172a;
+      background: #0b1220;
     }
 
     .topbar {
@@ -25,16 +25,16 @@
       top: 12px;
       left: 12px;
       z-index: 1000;
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.92);
       color: #f8fafc;
       padding: 10px 14px;
       border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-      max-width: min(440px, calc(100vw - 84px));
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      max-width: min(440px, calc(100vw - 140px));
     }
     .topbar h1 {
-      margin: 0 0 4px;
+      margin: 0 0 3px;
       font-size: 15px;
       font-weight: 600;
     }
@@ -48,20 +48,51 @@
       text-decoration: none;
     }
 
+    /* Evita sobreposição do zoom com o título */
+    .leaflet-top.leaflet-left {
+      top: 86px;
+      left: 12px;
+    }
+
+    .north-arrow {
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      width: 44px;
+      padding: 6px 4px 7px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      user-select: none;
+    }
+    .north-arrow .n-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      margin-bottom: 2px;
+    }
+    .north-arrow svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+      margin: 0 auto;
+    }
+
     .toggle-btn {
       position: fixed;
       top: 12px;
       right: 12px;
       z-index: 1100;
-      background: rgba(15, 23, 42, 0.95);
+      background: rgba(15, 23, 42, 0.94);
       color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 10px;
       padding: 10px 13px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     }
 
     .sidebar {
@@ -69,14 +100,14 @@
       top: 60px;
       right: 12px;
       bottom: 12px;
-      width: 280px;
+      width: 296px;
       max-width: calc(100vw - 24px);
       z-index: 1050;
       background: rgba(15, 23, 42, 0.96);
       color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 12px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -88,13 +119,13 @@
       pointer-events: none;
     }
     .sidebar-header {
-      padding: 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     }
     .sidebar-header strong {
       display: block;
       font-size: 13px;
-      margin-bottom: 8px;
+      margin-bottom: 7px;
     }
     .search-input {
       width: 100%;
@@ -106,19 +137,25 @@
       font-size: 12px;
       outline: none;
     }
+    .regions-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-top: 8px;
+    }
     .actions-row {
       display: flex;
       gap: 6px;
-      margin-top: 8px;
+      margin-top: 6px;
     }
     .btn-sm {
       flex: 1;
-      padding: 6px 8px;
+      padding: 5px 6px;
       border-radius: 7px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       background: #1e293b;
       color: #f8fafc;
-      font-size: 12px;
+      font-size: 11.5px;
       cursor: pointer;
     }
     .btn-sm:hover { background: #334155; }
@@ -139,50 +176,49 @@
       font-size: 12.5px;
     }
     .uf-item:hover { background: rgba(255, 255, 255, 0.08); }
-    .uf-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .uf-code {
-      color: #94a3b8;
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-    }
+    .uf-left { display: flex; align-items: center; gap: 8px; }
+    .uf-code { color: #94a3b8; font-size: 11px; font-variant-numeric: tabular-nums; }
     .sidebar-footer {
       padding: 9px 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
       font-size: 11.5px;
       color: #cbd5e1;
     }
 
     .legend {
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.94);
       color: #f8fafc;
       padding: 10px 12px;
       border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       font-size: 12px;
-      line-height: 1.4;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      line-height: 1.35;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     }
     .legend-title { font-weight: 600; margin-bottom: 6px; }
-    .legend-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .legend-row:last-child { margin-bottom: 0; }
     .legend-swatch {
-      width: 16px;
-      height: 12px;
-      border-radius: 2px;
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      margin-right: 6px;
+      vertical-align: middle;
       border: 1px solid rgba(255, 255, 255, 0.35);
       flex: 0 0 auto;
     }
     .leaflet-tooltip.adapta-tip {
       background: rgba(15, 23, 42, 0.95);
       color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 6px;
       padding: 6px 9px;
       font-size: 12px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
     }
   </style>
 </head>
@@ -196,10 +232,17 @@
 
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
-      <strong>Selecionar estados (múltipla escolha)</strong>
+      <strong>Regiões e estados (múltipla escolha)</strong>
       <input class="search-input" id="ufSearch" type="search" placeholder="Buscar UF ou nome..." />
+      <div class="regions-grid">
+        <button class="btn-sm" data-region="Norte" type="button">Norte</button>
+        <button class="btn-sm" data-region="Nordeste" type="button">Nordeste</button>
+        <button class="btn-sm" data-region="Centro-Oeste" type="button">Centro-Oeste</button>
+        <button class="btn-sm" data-region="Sudeste" type="button">Sudeste</button>
+        <button class="btn-sm" data-region="Sul" type="button">Sul</button>
+        <button class="btn-sm" id="btnSelectAll" type="button">Todos</button>
+      </div>
       <div class="actions-row">
-        <button class="btn-sm" id="btnPresetSE" type="button">Sudeste</button>
         <button class="btn-sm" id="btnClear" type="button">Limpar tudo</button>
       </div>
     </div>
@@ -215,54 +258,77 @@
   ></script>
   <script>
     const UFS = [
-      { id: "12", sigla: "AC", nome: "Acre" },
-      { id: "27", sigla: "AL", nome: "Alagoas" },
-      { id: "16", sigla: "AP", nome: "Amapá" },
-      { id: "13", sigla: "AM", nome: "Amazonas" },
-      { id: "29", sigla: "BA", nome: "Bahia" },
-      { id: "23", sigla: "CE", nome: "Ceará" },
-      { id: "53", sigla: "DF", nome: "Distrito Federal" },
-      { id: "32", sigla: "ES", nome: "Espírito Santo" },
-      { id: "52", sigla: "GO", nome: "Goiás" },
-      { id: "21", sigla: "MA", nome: "Maranhão" },
-      { id: "51", sigla: "MT", nome: "Mato Grosso" },
-      { id: "50", sigla: "MS", nome: "Mato Grosso do Sul" },
-      { id: "31", sigla: "MG", nome: "Minas Gerais" },
-      { id: "15", sigla: "PA", nome: "Pará" },
-      { id: "25", sigla: "PB", nome: "Paraíba" },
-      { id: "41", sigla: "PR", nome: "Paraná" },
-      { id: "26", sigla: "PE", nome: "Pernambuco" },
-      { id: "22", sigla: "PI", nome: "Piauí" },
-      { id: "33", sigla: "RJ", nome: "Rio de Janeiro" },
-      { id: "24", sigla: "RN", nome: "Rio Grande do Norte" },
-      { id: "43", sigla: "RS", nome: "Rio Grande do Sul" },
-      { id: "11", sigla: "RO", nome: "Rondônia" },
-      { id: "14", sigla: "RR", nome: "Roraima" },
-      { id: "42", sigla: "SC", nome: "Santa Catarina" },
-      { id: "35", sigla: "SP", nome: "São Paulo" },
-      { id: "28", sigla: "SE", nome: "Sergipe" },
-      { id: "17", sigla: "TO", nome: "Tocantins" },
+      { id: "12", sigla: "AC", nome: "Acre", regiao: "Norte" },
+      { id: "27", sigla: "AL", nome: "Alagoas", regiao: "Nordeste" },
+      { id: "16", sigla: "AP", nome: "Amapá", regiao: "Norte" },
+      { id: "13", sigla: "AM", nome: "Amazonas", regiao: "Norte" },
+      { id: "29", sigla: "BA", nome: "Bahia", regiao: "Nordeste" },
+      { id: "23", sigla: "CE", nome: "Ceará", regiao: "Nordeste" },
+      { id: "53", sigla: "DF", nome: "Distrito Federal", regiao: "Centro-Oeste" },
+      { id: "32", sigla: "ES", nome: "Espírito Santo", regiao: "Sudeste" },
+      { id: "52", sigla: "GO", nome: "Goiás", regiao: "Centro-Oeste" },
+      { id: "21", sigla: "MA", nome: "Maranhão", regiao: "Nordeste" },
+      { id: "51", sigla: "MT", nome: "Mato Grosso", regiao: "Centro-Oeste" },
+      { id: "50", sigla: "MS", nome: "Mato Grosso do Sul", regiao: "Centro-Oeste" },
+      { id: "31", sigla: "MG", nome: "Minas Gerais", regiao: "Sudeste" },
+      { id: "15", sigla: "PA", nome: "Pará", regiao: "Norte" },
+      { id: "25", sigla: "PB", nome: "Paraíba", regiao: "Nordeste" },
+      { id: "41", sigla: "PR", nome: "Paraná", regiao: "Sul" },
+      { id: "26", sigla: "PE", nome: "Pernambuco", regiao: "Nordeste" },
+      { id: "22", sigla: "PI", nome: "Piauí", regiao: "Nordeste" },
+      { id: "33", sigla: "RJ", nome: "Rio de Janeiro", regiao: "Sudeste" },
+      { id: "24", sigla: "RN", nome: "Rio Grande do Norte", regiao: "Nordeste" },
+      { id: "43", sigla: "RS", nome: "Rio Grande do Sul", regiao: "Sul" },
+      { id: "11", sigla: "RO", nome: "Rondônia", regiao: "Norte" },
+      { id: "14", sigla: "RR", nome: "Roraima", regiao: "Norte" },
+      { id: "42", sigla: "SC", nome: "Santa Catarina", regiao: "Sul" },
+      { id: "35", sigla: "SP", nome: "São Paulo", regiao: "Sudeste" },
+      { id: "28", sigla: "SE", nome: "Sergipe", regiao: "Nordeste" },
+      { id: "17", sigla: "TO", nome: "Tocantins", regiao: "Norte" },
     ];
 
-    // Ajuste os hexadecimais pelos valores exatos inspecionados no portal AdaptaBrasil
+    const REGIONS = {
+      "Norte": UFS.filter((u) => u.regiao === "Norte").map((u) => u.id),
+      "Nordeste": UFS.filter((u) => u.regiao === "Nordeste").map((u) => u.id),
+      "Centro-Oeste": UFS.filter((u) => u.regiao === "Centro-Oeste").map((u) => u.id),
+      "Sudeste": UFS.filter((u) => u.regiao === "Sudeste").map((u) => u.id),
+      "Sul": UFS.filter((u) => u.regiao === "Sul").map((u) => u.id),
+    };
+
+    // Escala baseada no exemplo fornecido
     const ADAPTA_SCALE = [
-      { min: 0.0, max: 0.2, label: "Muito baixo (0,0 – 0,2)", color: "#2b83ba" },
-      { min: 0.2, max: 0.4, label: "Baixo (0,2 – 0,4)",       color: "#abdda4" },
-      { min: 0.4, max: 0.6, label: "Médio (0,4 – 0,6)",       color: "#ffffbf" },
-      { min: 0.6, max: 0.8, label: "Alto (0,6 – 0,8)",        color: "#fdae61" },
-      { min: 0.8, max: 1.0, label: "Muito alto (0,8 – 1,0)",  color: "#d7191c" },
+      { min: 0.0, max: 0.19, label: "Muito baixo (0,00 a 0,19)", color: "#2b83ba" },
+      { min: 0.2, max: 0.39, label: "Baixo (0,20 a 0,39)",       color: "#9ad400" },
+      { min: 0.4, max: 0.59, label: "Médio (0,40 a 0,59)",       color: "#f5c800" },
+      { min: 0.6, max: 0.79, label: "Alto (0,60 a 0,79)",        color: "#f57c00" },
+      { min: 0.8, max: 1.0,  label: "Muito alto (0,80 a 1,00)",  color: "#e00000" },
     ];
-    const NO_DATA_COLOR = "#94a3b8";
+    const NO_DATA_COLOR = "#d9d9d9";
+
+    function parsePtNumber(raw) {
+      if (raw === null || raw === undefined || raw === "") return null;
+      if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+      if (typeof raw === "object") {
+        const candidate = raw.valor ?? raw.val ?? raw.indice ?? raw.score ?? raw.value ?? raw.media;
+        return parsePtNumber(candidate);
+      }
+      const str = String(raw).trim();
+      // Se tiver vírgula e ponto (ex: 1.234,56), remove pontos de milhar; senão troca vírgula por ponto
+      const normalized = str.includes(",") && str.includes(".")
+        ? str.replace(/\./g, "").replace(",", ".")
+        : str.replace(",", ".");
+      const num = Number(normalized);
+      return Number.isFinite(num) ? num : null;
+    }
 
     function getAdaptaColor(value) {
-      if (value === null || value === undefined || Number.isNaN(Number(value))) {
-        return NO_DATA_COLOR;
-      }
-      const v = Number(value);
-      const bucket = ADAPTA_SCALE.find((b, i) =>
-        i === ADAPTA_SCALE.length - 1 ? v >= b.min : v >= b.min && v < b.max
-      );
-      return bucket ? bucket.color : NO_DATA_COLOR;
+      const v = parsePtNumber(value);
+      if (v === null) return NO_DATA_COLOR;
+      if (v < 0.2) return ADAPTA_SCALE[0].color;
+      if (v < 0.4) return ADAPTA_SCALE[1].color;
+      if (v < 0.6) return ADAPTA_SCALE[2].color;
+      if (v < 0.8) return ADAPTA_SCALE[3].color;
+      return ADAPTA_SCALE[4].color;
     }
 
     function normalizeCode(raw) {
@@ -271,244 +337,74 @@
       return digits.length >= 7 ? digits.slice(0, 7) : digits;
     }
 
-    function extractRecords(mapaJson) {
-      const list = Array.isArray(mapaJson)
-        ? mapaJson
-        : Array.isArray(mapaJson?.data)
-          ? mapaJson.data
-          : Array.isArray(mapaJson?.municipios)
-            ? mapaJson.municipios
-            : [];
+    function collectCandidateArrays(root) {
+      const arrays = [];
+      const queue = [root];
+      const visited = new Set();
 
-      const byCode = new Map();
-      for (const item of list) {
-        if (!item || typeof item !== "object") continue;
-        const code = normalizeCode(
-          item.geocodigo ?? item.cd_mun ?? item.codigo_ibge ?? item.id ?? item.municipio_id
-        );
-        if (!code) continue;
+      while (queue.length) {
+        const cur = queue.shift();
+        if (!cur || typeof cur !== "object" || visited.has(cur)) continue;
+        visited.add(cur);
 
-        const rawVal =
-          item.valor ?? item.indice ?? item.val ?? item.score ?? item.value ?? null;
-        const numVal =
-          rawVal === null || rawVal === "" || Number.isNaN(Number(rawVal))
-            ? null
-            : Number(rawVal);
-
-        byCode.set(code, {
-          value: numVal,
-          nome: item.nome ?? item.nm_mun ?? item.municipio ?? null,
-          uf: item.uf ?? item.sigla_uf ?? null,
-        });
+        if (Array.isArray(cur)) {
+          if (cur.length && typeof cur[0] === "object") arrays.push(cur);
+        } else {
+          for (const val of Object.values(cur)) {
+            if (val && typeof val === "object") queue.push(val);
+          }
+        }
       }
+      return arrays;
+    }
+
+    function extractRecords(mapaJson) {
+      const byCode = new Map();
+
+      // Caso 1: dicionário/mapa direto { "3106200": 0.45, ... } ou { "3106200": { valor: "0,45" } }
+      if (mapaJson && typeof mapaJson === "object" && !Array.isArray(mapaJson)) {
+        for (const [key, val] of Object.entries(mapaJson)) {
+          const code = normalizeCode(key);
+          if (code.length === 7) {
+            const numVal = parsePtNumber(val);
+            if (numVal !== null || (val && typeof val === "object")) {
+              byCode.set(code, {
+                value: numVal,
+                nome: val?.nome ?? val?.nm_mun ?? val?.municipio ?? null,
+                uf: val?.uf ?? val?.sigla_uf ?? null,
+              });
+            }
+          }
+        }
+        if (byCode.size > 0) return byCode;
+      }
+
+      // Caso 2: arrays em qualquer nível do JSON retornado pela API
+      const arrays = collectCandidateArrays(mapaJson);
+      for (const list of arrays) {
+        for (const item of list) {
+          if (!item || typeof item !== "object") continue;
+          const rawCode =
+            item.geocodigo ?? item.cd_mun ?? item.codigo_ibge ?? item.cod_ibge ??
+            item.codigo ?? item.municipio_id ?? item.id_municipio ?? item.id;
+          const code = normalizeCode(rawCode);
+          if (code.length !== 7) continue;
+
+          const rawVal =
+            item.valor ?? item.val ?? item.indice ?? item.score ?? item.value ??
+            item.media ?? item.dado ?? item.risco ?? item.resultado ?? null;
+          const numVal = parsePtNumber(rawVal);
+
+          byCode.set(code, {
+            value: numVal,
+            nome: item.nome ?? item.nm_mun ?? item.municipio ?? item.nome_municipio ?? null,
+            uf: item.uf ?? item.sigla_uf ?? null,
+          });
+        }
+        if (byCode.size > 0) break;
+      }
+
       return byCode;
     }
 
-    const map = L.map("map", { preferCanvas: true }).setView([-14.2, -51.9], 4);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
-      maxZoom: 12,
-    }).addTo(map);
-
-    const legend = L.control({ position: "bottomleft" });
-    legend.onAdd = function () {
-      const div = L.DomUtil.create("div", "legend");
-      let html = `<div class="legend-title">Escala AdaptaBrasil</div>`;
-      for (const b of ADAPTA_SCALE) {
-        html += `<div class="legend-row"><span class="legend-swatch" style="background:${b.color}"></span>${b.label}</div>`;
-      }
-      html += `<div class="legend-row"><span class="legend-swatch" style="background:${NO_DATA_COLOR}"></span>Sem dado / null</div>`;
-      div.innerHTML = html;
-      return div;
-    };
-    legend.addTo(map);
-
-    const geoCache = new Map();      // id UF -> GeoJSON
-    const activeLayers = new Map();  // id UF -> L.geoJSON
-    const selectedUFs = new Set();   // id UF selecionados
-    let records = new Map();
-    let updatedLabel = "desconhecida";
-    let sourceUrl = "https://sistema.adaptabrasil.mcti.gov.br/";
-
-    const statusEl = document.getElementById("status");
-    const ufListEl = document.getElementById("ufList");
-    const ufSearchEl = document.getElementById("ufSearch");
-    const toggleBtn = document.getElementById("toggleSidebar");
-    const sidebarEl = document.getElementById("sidebar");
-    const footerEl = document.getElementById("sidebarFooter");
-
-    function renderUfList(filter = "") {
-      const q = filter.trim().toLowerCase();
-      const items = UFS.filter(
-        (u) => !q || u.sigla.toLowerCase().includes(q) || u.nome.toLowerCase().includes(q)
-      );
-
-      ufListEl.innerHTML = "";
-      for (const uf of items) {
-        const label = document.createElement("label");
-        label.className = "uf-item";
-        const checked = selectedUFs.has(uf.id) ? "checked" : "";
-        label.innerHTML = `
-          <span class="uf-left">
-            <input type="checkbox" data-uf="${uf.id}" ${checked} />
-            <span><strong>${uf.sigla}</strong> · ${uf.nome}</span>
-          </span>
-          <span class="uf-code">${uf.id}</span>
-        `;
-        const checkbox = label.querySelector("input");
-        checkbox.addEventListener("change", () => toggleUF(uf.id, checkbox.checked));
-        ufListEl.appendChild(label);
-      }
-    }
-
-    function updateSummary() {
-      toggleBtn.textContent = `Estados (${selectedUFs.size})`;
-      let totalFeatures = 0;
-      let matchedFeatures = 0;
-
-      for (const layer of activeLayers.values()) {
-        layer.eachLayer((lyr) => {
-          totalFeatures++;
-          const code = normalizeCode(
-            lyr.feature?.properties?.codarea ?? lyr.feature?.id
-          );
-          if (records.has(code)) matchedFeatures++;
-        });
-      }
-
-      const chosen = UFS.filter((u) => selectedUFs.has(u.id)).map((u) => u.sigla);
-      footerEl.textContent = chosen.length
-        ? `Ativos: ${chosen.join(", ")} · ${matchedFeatures}/${totalFeatures} municípios com dado`
-        : "Marque 1 ou mais estados para carregar a malha.";
-
-      statusEl.innerHTML =
-        `Atualizado: <strong>${updatedLabel}</strong> · ` +
-        `Fonte: <a href="${sourceUrl}" target="_blank" rel="noreferrer">AdaptaBrasil</a>`;
-    }
-
-    function fitActiveBounds() {
-      const group = L.featureGroup([...activeLayers.values()]);
-      if (group.getLayers().length > 0) {
-        map.fitBounds(group.getBounds().pad(0.05));
-      }
-    }
-
-    async function fetchUfGeoJson(ufId) {
-      if (geoCache.has(ufId)) return geoCache.get(ufId);
-      const url = `https://servicodados.ibge.gov.br/api/v3/malhas/estados/${ufId}?intrarregiao=municipio&qualidade=minima&formato=application/vnd.geo+json`;
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error(`Malha UF ${ufId} falhou (HTTP ${resp.status})`);
-      const data = await resp.json();
-      geoCache.set(ufId, data);
-      return data;
-    }
-
-    async function toggleUF(ufId, enable, shouldFit = true) {
-      if (enable) {
-        selectedUFs.add(ufId);
-        if (activeLayers.has(ufId)) {
-          updateSummary();
-          return;
-        }
-        footerEl.textContent = `Carregando malha da UF ${ufId}...`;
-        try {
-          const geojson = await fetchUfGeoJson(ufId);
-          if (!selectedUFs.has(ufId)) return;
-
-          const layer = L.geoJSON(geojson, {
-            style: (feature) => {
-              const props = feature.properties || {};
-              const code = normalizeCode(props.codarea ?? props.id ?? feature.id);
-              const rec = records.get(code);
-              return {
-                fillColor: getAdaptaColor(rec ? rec.value : null),
-                weight: 0.45,
-                opacity: 0.8,
-                color: "#1e293b",
-                fillOpacity: 0.86,
-              };
-            },
-            onEachFeature: (feature, lyr) => {
-              const props = feature.properties || {};
-              const code = normalizeCode(props.codarea ?? props.id ?? feature.id);
-              const rec = records.get(code);
-              const ufObj = UFS.find((u) => u.id === ufId);
-              const nome = rec?.nome || props.nome || "Município";
-              const ufSigla = rec?.uf || ufObj?.sigla || "";
-              const valText =
-                rec && rec.value !== null && rec.value !== undefined
-                  ? rec.value.toFixed(3)
-                  : "Sem dado";
-
-              lyr.bindTooltip(
-                `<strong>${nome}</strong> (${ufSigla})<br/>IBGE: ${code || "—"}<br/>Valor: ${valText}`,
-                { sticky: true, className: "adapta-tip" }
-              );
-
-              lyr.on({
-                mouseover: (e) =>
-                  e.target.setStyle({ weight: 1.6, color: "#ffffff", fillOpacity: 0.96 }),
-                mouseout: (e) => layer.resetStyle(e.target),
-              });
-            },
-          }).addTo(map);
-
-          activeLayers.set(ufId, layer);
-          if (shouldFit) fitActiveBounds();
-          updateSummary();
-        } catch (err) {
-          selectedUFs.delete(ufId);
-          renderUfList(ufSearchEl.value);
-          footerEl.textContent = `Erro: ${err.message}`;
-        }
-      } else {
-        selectedUFs.delete(ufId);
-        const layer = activeLayers.get(ufId);
-        if (layer) {
-          map.removeLayer(layer);
-          activeLayers.delete(ufId);
-        }
-        updateSummary();
-      }
-    }
-
-    toggleBtn.addEventListener("click", () => sidebarEl.classList.toggle("closed"));
-    ufSearchEl.addEventListener("input", (e) => renderUfList(e.target.value));
-
-    document.getElementById("btnClear").addEventListener("click", () => {
-      for (const ufId of [...selectedUFs]) toggleUF(ufId, false, false);
-      renderUfList(ufSearchEl.value);
-      map.setView([-14.2, -51.9], 4);
-    });
-
-    document.getElementById("btnPresetSE").addEventListener("click", async () => {
-      const se = ["35", "31", "33", "32"]; // SP, MG, RJ, ES
-      for (const ufId of se) {
-        await toggleUF(ufId, true, false);
-      }
-      renderUfList(ufSearchEl.value);
-      fitActiveBounds();
-    });
-
-    (async function init() {
-      renderUfList();
-      try {
-        const resp = await fetch("./data/adaptabrasil_2_2020.json", { cache: "no-store" });
-        if (!resp.ok) throw new Error(`JSON HTTP ${resp.status}`);
-        const payload = await resp.json();
-        records = extractRecords(payload.mapa);
-        sourceUrl = payload.source_url || sourceUrl;
-        if (payload.updated_at) {
-          updatedLabel = new Date(payload.updated_at).toLocaleString("pt-BR");
-        }
-        updateSummary();
-        // Carrega MG inicialmente para o mapa já abrir útil (pode desmarcar no menu)
-        await toggleUF("31", true, true);
-        renderUfList(ufSearchEl.value);
-      } catch (err) {
-        statusEl.innerHTML = `Erro ao carregar JSON: <strong>${err.message}</strong>`;
-      }
-    })();
-  </script>
-</body>
-</html>
+    const map = L.map("map", { preferCanvas: true }).setView([-14.
