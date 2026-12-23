@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Geoportal AdaptaBrasil — Regiões e UFs</title>
   <link
+    id="leaflet-css"
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     crossorigin=""
@@ -48,7 +49,6 @@
       text-decoration: none;
     }
 
-    /* Evita sobreposição do zoom com o título */
     .leaflet-top.leaflet-left {
       top: 86px;
       left: 12px;
@@ -252,159 +252,452 @@
 
   <div id="map"></div>
 
-  <script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    crossorigin=""
-  ></script>
   <script>
-    const UFS = [
-      { id: "12", sigla: "AC", nome: "Acre", regiao: "Norte" },
-      { id: "27", sigla: "AL", nome: "Alagoas", regiao: "Nordeste" },
-      { id: "16", sigla: "AP", nome: "Amapá", regiao: "Norte" },
-      { id: "13", sigla: "AM", nome: "Amazonas", regiao: "Norte" },
-      { id: "29", sigla: "BA", nome: "Bahia", regiao: "Nordeste" },
-      { id: "23", sigla: "CE", nome: "Ceará", regiao: "Nordeste" },
-      { id: "53", sigla: "DF", nome: "Distrito Federal", regiao: "Centro-Oeste" },
-      { id: "32", sigla: "ES", nome: "Espírito Santo", regiao: "Sudeste" },
-      { id: "52", sigla: "GO", nome: "Goiás", regiao: "Centro-Oeste" },
-      { id: "21", sigla: "MA", nome: "Maranhão", regiao: "Nordeste" },
-      { id: "51", sigla: "MT", nome: "Mato Grosso", regiao: "Centro-Oeste" },
-      { id: "50", sigla: "MS", nome: "Mato Grosso do Sul", regiao: "Centro-Oeste" },
-      { id: "31", sigla: "MG", nome: "Minas Gerais", regiao: "Sudeste" },
-      { id: "15", sigla: "PA", nome: "Pará", regiao: "Norte" },
-      { id: "25", sigla: "PB", nome: "Paraíba", regiao: "Nordeste" },
-      { id: "41", sigla: "PR", nome: "Paraná", regiao: "Sul" },
-      { id: "26", sigla: "PE", nome: "Pernambuco", regiao: "Nordeste" },
-      { id: "22", sigla: "PI", nome: "Piauí", regiao: "Nordeste" },
-      { id: "33", sigla: "RJ", nome: "Rio de Janeiro", regiao: "Sudeste" },
-      { id: "24", sigla: "RN", nome: "Rio Grande do Norte", regiao: "Nordeste" },
-      { id: "43", sigla: "RS", nome: "Rio Grande do Sul", regiao: "Sul" },
-      { id: "11", sigla: "RO", nome: "Rondônia", regiao: "Norte" },
-      { id: "14", sigla: "RR", nome: "Roraima", regiao: "Norte" },
-      { id: "42", sigla: "SC", nome: "Santa Catarina", regiao: "Sul" },
-      { id: "35", sigla: "SP", nome: "São Paulo", regiao: "Sudeste" },
-      { id: "28", sigla: "SE", nome: "Sergipe", regiao: "Nordeste" },
-      { id: "17", sigla: "TO", nome: "Tocantins", regiao: "Norte" },
-    ];
+    (function loadLeafletAndStart() {
+      const cssSources = [
+        "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css",
+        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css",
+      ];
+      const jsSources = [
+        "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+        "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js",
+      ];
 
-    const REGIONS = {
-      "Norte": UFS.filter((u) => u.regiao === "Norte").map((u) => u.id),
-      "Nordeste": UFS.filter((u) => u.regiao === "Nordeste").map((u) => u.id),
-      "Centro-Oeste": UFS.filter((u) => u.regiao === "Centro-Oeste").map((u) => u.id),
-      "Sudeste": UFS.filter((u) => u.regiao === "Sudeste").map((u) => u.id),
-      "Sul": UFS.filter((u) => u.regiao === "Sul").map((u) => u.id),
-    };
-
-    // Escala baseada no exemplo fornecido
-    const ADAPTA_SCALE = [
-      { min: 0.0, max: 0.19, label: "Muito baixo (0,00 a 0,19)", color: "#2b83ba" },
-      { min: 0.2, max: 0.39, label: "Baixo (0,20 a 0,39)",       color: "#9ad400" },
-      { min: 0.4, max: 0.59, label: "Médio (0,40 a 0,59)",       color: "#f5c800" },
-      { min: 0.6, max: 0.79, label: "Alto (0,60 a 0,79)",        color: "#f57c00" },
-      { min: 0.8, max: 1.0,  label: "Muito alto (0,80 a 1,00)",  color: "#e00000" },
-    ];
-    const NO_DATA_COLOR = "#d9d9d9";
-
-    function parsePtNumber(raw) {
-      if (raw === null || raw === undefined || raw === "") return null;
-      if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
-      if (typeof raw === "object") {
-        const candidate = raw.valor ?? raw.val ?? raw.indice ?? raw.score ?? raw.value ?? raw.media;
-        return parsePtNumber(candidate);
+      const cssLink = document.getElementById("leaflet-css");
+      if (cssLink) {
+        cssLink.onerror = () => {
+          const nextCss = cssSources.shift();
+          if (nextCss) cssLink.href = nextCss;
+        };
       }
-      const str = String(raw).trim();
-      // Se tiver vírgula e ponto (ex: 1.234,56), remove pontos de milhar; senão troca vírgula por ponto
-      const normalized = str.includes(",") && str.includes(".")
-        ? str.replace(/\./g, "").replace(",", ".")
-        : str.replace(",", ".");
-      const num = Number(normalized);
-      return Number.isFinite(num) ? num : null;
-    }
 
-    function getAdaptaColor(value) {
-      const v = parsePtNumber(value);
-      if (v === null) return NO_DATA_COLOR;
-      if (v < 0.2) return ADAPTA_SCALE[0].color;
-      if (v < 0.4) return ADAPTA_SCALE[1].color;
-      if (v < 0.6) return ADAPTA_SCALE[2].color;
-      if (v < 0.8) return ADAPTA_SCALE[3].color;
-      return ADAPTA_SCALE[4].color;
-    }
-
-    function normalizeCode(raw) {
-      if (raw === null || raw === undefined) return "";
-      const digits = String(raw).replace(/\D/g, "");
-      return digits.length >= 7 ? digits.slice(0, 7) : digits;
-    }
-
-    function collectCandidateArrays(root) {
-      const arrays = [];
-      const queue = [root];
-      const visited = new Set();
-
-      while (queue.length) {
-        const cur = queue.shift();
-        if (!cur || typeof cur !== "object" || visited.has(cur)) continue;
-        visited.add(cur);
-
-        if (Array.isArray(cur)) {
-          if (cur.length && typeof cur[0] === "object") arrays.push(cur);
-        } else {
-          for (const val of Object.values(cur)) {
-            if (val && typeof val === "object") queue.push(val);
-          }
+      function tryLoadScript(idx) {
+        if (window.L) {
+          bootApp();
+          return;
         }
+        if (idx >= jsSources.length) {
+          document.getElementById("status").innerHTML =
+            "Erro: não foi possível carregar a biblioteca Leaflet.";
+          return;
+        }
+        const s = document.createElement("script");
+        s.src = jsSources[idx];
+        s.crossOrigin = "";
+        s.onload = () => (window.L ? bootApp() : tryLoadScript(idx + 1));
+        s.onerror = () => tryLoadScript(idx + 1);
+        document.body.appendChild(s);
       }
-      return arrays;
-    }
 
-    function extractRecords(mapaJson) {
-      const byCode = new Map();
+      tryLoadScript(0);
+    })();
 
-      // Caso 1: dicionário/mapa direto { "3106200": 0.45, ... } ou { "3106200": { valor: "0,45" } }
-      if (mapaJson && typeof mapaJson === "object" && !Array.isArray(mapaJson)) {
-        for (const [key, val] of Object.entries(mapaJson)) {
-          const code = normalizeCode(key);
-          if (code.length === 7) {
-            const numVal = parsePtNumber(val);
-            if (numVal !== null || (val && typeof val === "object")) {
+    function bootApp() {
+      const UFS = [
+        { id: "12", sigla: "AC", nome: "Acre", regiao: "Norte" },
+        { id: "27", sigla: "AL", nome: "Alagoas", regiao: "Nordeste" },
+        { id: "16", sigla: "AP", nome: "Amapá", regiao: "Norte" },
+        { id: "13", sigla: "AM", nome: "Amazonas", regiao: "Norte" },
+        { id: "29", sigla: "BA", nome: "Bahia", regiao: "Nordeste" },
+        { id: "23", sigla: "CE", nome: "Ceará", regiao: "Nordeste" },
+        { id: "53", sigla: "DF", nome: "Distrito Federal", regiao: "Centro-Oeste" },
+        { id: "32", sigla: "ES", nome: "Espírito Santo", regiao: "Sudeste" },
+        { id: "52", sigla: "GO", nome: "Goiás", regiao: "Centro-Oeste" },
+        { id: "21", sigla: "MA", nome: "Maranhão", regiao: "Nordeste" },
+        { id: "51", sigla: "MT", nome: "Mato Grosso", regiao: "Centro-Oeste" },
+        { id: "50", sigla: "MS", nome: "Mato Grosso do Sul", regiao: "Centro-Oeste" },
+        { id: "31", sigla: "MG", nome: "Minas Gerais", regiao: "Sudeste" },
+        { id: "15", sigla: "PA", nome: "Pará", regiao: "Norte" },
+        { id: "25", sigla: "PB", nome: "Paraíba", regiao: "Nordeste" },
+        { id: "41", sigla: "PR", nome: "Paraná", regiao: "Sul" },
+        { id: "26", sigla: "PE", nome: "Pernambuco", regiao: "Nordeste" },
+        { id: "22", sigla: "PI", nome: "Piauí", regiao: "Nordeste" },
+        { id: "33", sigla: "RJ", nome: "Rio de Janeiro", regiao: "Sudeste" },
+        { id: "24", sigla: "RN", nome: "Rio Grande do Norte", regiao: "Nordeste" },
+        { id: "43", sigla: "RS", nome: "Rio Grande do Sul", regiao: "Sul" },
+        { id: "11", sigla: "RO", nome: "Rondônia", regiao: "Norte" },
+        { id: "14", sigla: "RR", nome: "Roraima", regiao: "Norte" },
+        { id: "42", sigla: "SC", nome: "Santa Catarina", regiao: "Sul" },
+        { id: "35", sigla: "SP", nome: "São Paulo", regiao: "Sudeste" },
+        { id: "28", sigla: "SE", nome: "Sergipe", regiao: "Nordeste" },
+        { id: "17", sigla: "TO", nome: "Tocantins", regiao: "Norte" },
+      ];
+
+      const REGIONS = {
+        "Norte": UFS.filter((u) => u.regiao === "Norte").map((u) => u.id),
+        "Nordeste": UFS.filter((u) => u.regiao === "Nordeste").map((u) => u.id),
+        "Centro-Oeste": UFS.filter((u) => u.regiao === "Centro-Oeste").map((u) => u.id),
+        "Sudeste": UFS.filter((u) => u.regiao === "Sudeste").map((u) => u.id),
+        "Sul": UFS.filter((u) => u.regiao === "Sul").map((u) => u.id),
+      };
+
+      const ADAPTA_SCALE = [
+        { min: 0.0, max: 0.19, label: "Muito baixo (0,00 a 0,19)", color: "#2b83ba" },
+        { min: 0.2, max: 0.39, label: "Baixo (0,20 a 0,39)",       color: "#9ad400" },
+        { min: 0.4, max: 0.59, label: "Médio (0,40 a 0,59)",       color: "#f5c800" },
+        { min: 0.6, max: 0.79, label: "Alto (0,60 a 0,79)",        color: "#f57c00" },
+        { min: 0.8, max: 1.0,  label: "Muito alto (0,80 a 1,00)",  color: "#e00000" },
+      ];
+      const NO_DATA_COLOR = "#d9d9d9";
+
+      function parsePtNumber(raw) {
+        if (raw === null || raw === undefined || raw === "") return null;
+        if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+        if (typeof raw === "object") {
+          const candidate =
+            raw.valor ?? raw.val ?? raw.indice ?? raw.score ?? raw.value ?? raw.media;
+          return parsePtNumber(candidate);
+        }
+        const str = String(raw).trim();
+        const normalized =
+          str.includes(",") && str.includes(".")
+            ? str.replace(/\./g, "").replace(",", ".")
+            : str.replace(",", ".");
+        const num = Number(normalized);
+        return Number.isFinite(num) ? num : null;
+      }
+
+      function getAdaptaColor(value) {
+        const v = parsePtNumber(value);
+        if (v === null) return NO_DATA_COLOR;
+        if (v < 0.2) return ADAPTA_SCALE[0].color;
+        if (v < 0.4) return ADAPTA_SCALE[1].color;
+        if (v < 0.6) return ADAPTA_SCALE[2].color;
+        if (v < 0.8) return ADAPTA_SCALE[3].color;
+        return ADAPTA_SCALE[4].color;
+      }
+
+      function normalizeCode(raw) {
+        if (raw === null || raw === undefined) return "";
+        const digits = String(raw).replace(/\D/g, "");
+        return digits.length >= 7 ? digits.slice(0, 7) : digits;
+      }
+
+      function extractRecords(mapaJson) {
+        const byCode = new Map();
+        if (!mapaJson || typeof mapaJson !== "object") return byCode;
+
+        if (!Array.isArray(mapaJson)) {
+          for (const [key, val] of Object.entries(mapaJson)) {
+            const code = normalizeCode(key);
+            if (code.length === 7) {
               byCode.set(code, {
-                value: numVal,
+                value: parsePtNumber(val),
                 nome: val?.nome ?? val?.nm_mun ?? val?.municipio ?? null,
                 uf: val?.uf ?? val?.sigla_uf ?? null,
               });
             }
           }
+          if (byCode.size > 0) return byCode;
         }
-        if (byCode.size > 0) return byCode;
+
+        const candidates = Array.isArray(mapaJson)
+          ? [mapaJson]
+          : [mapaJson.data, mapaJson.municipios, mapaJson.itens, mapaJson.features].filter(
+              Array.isArray
+            );
+
+        for (const list of candidates) {
+          for (const item of list) {
+            if (!item || typeof item !== "object") continue;
+            const rawCode =
+              item.geocodigo ??
+              item.cd_mun ??
+              item.codigo_ibge ??
+              item.cod_ibge ??
+              item.codigo ??
+              item.municipio_id ??
+              item.id_municipio ??
+              item.id;
+            const code = normalizeCode(rawCode);
+            if (code.length !== 7) continue;
+
+            const rawVal =
+              item.valor ??
+              item.val ??
+              item.indice ??
+              item.score ??
+              item.value ??
+              item.media ??
+              item.dado ??
+              item.risco ??
+              item.resultado ??
+              null;
+
+            byCode.set(code, {
+              value: parsePtNumber(rawVal),
+              nome: item.nome ?? item.nm_mun ?? item.municipio ?? item.nome_municipio ?? null,
+              uf: item.uf ?? item.sigla_uf ?? null,
+            });
+          }
+          if (byCode.size > 0) break;
+        }
+        return byCode;
       }
 
-      // Caso 2: arrays em qualquer nível do JSON retornado pela API
-      const arrays = collectCandidateArrays(mapaJson);
-      for (const list of arrays) {
-        for (const item of list) {
-          if (!item || typeof item !== "object") continue;
-          const rawCode =
-            item.geocodigo ?? item.cd_mun ?? item.codigo_ibge ?? item.cod_ibge ??
-            item.codigo ?? item.municipio_id ?? item.id_municipio ?? item.id;
-          const code = normalizeCode(rawCode);
-          if (code.length !== 7) continue;
+      async function fetchWithTimeout(url, timeoutMs = 20000) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          return await fetch(url, { cache: "no-store", signal: ctrl.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
 
-          const rawVal =
-            item.valor ?? item.val ?? item.indice ?? item.score ?? item.value ??
-            item.media ?? item.dado ?? item.risco ?? item.resultado ?? null;
-          const numVal = parsePtNumber(rawVal);
+      const map = L.map("map", { preferCanvas: true }).setView([-14.2, -51.9], 4);
 
-          byCode.set(code, {
-            value: numVal,
-            nome: item.nome ?? item.nm_mun ?? item.municipio ?? item.nome_municipio ?? null,
-            uf: item.uf ?? item.sigla_uf ?? null,
+      const esriLayer = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+          maxZoom: 18,
+        }
+      ).addTo(map);
+
+      esriLayer.on("tileerror", () => {
+        if (!map.hasLayer(osmFallback)) osmFallback.addTo(map);
+      });
+
+      const osmFallback = L.tileLayer(
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        { attribution: "&copy; OpenStreetMap", maxZoom: 18 }
+      );
+
+      const northControl = L.control({ position: "bottomright" });
+      northControl.onAdd = function () {
+        const div = L.DomUtil.create("div", "north-arrow");
+        div.innerHTML = `
+          <div class="n-label">N</div>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2L19 20L12 15.5L5 20L12 2Z" fill="#f8fafc" />
+          </svg>
+        `;
+        return div;
+      };
+      northControl.addTo(map);
+
+      const legend = L.control({ position: "bottomleft" });
+      legend.onAdd = function () {
+        const div = L.DomUtil.create("div", "legend");
+        let html = `<div class="legend-title">Escala AdaptaBrasil</div>`;
+        for (const b of ADAPTA_SCALE) {
+          html += `<div class="legend-row"><span class="legend-swatch" style="background:${b.color}"></span><span>${b.label}</span></div>`;
+        }
+        html += `<div class="legend-row"><span class="legend-swatch" style="background:${NO_DATA_COLOR}"></span><span>Dado indisponível</span></div>`;
+        div.innerHTML = html;
+        return div;
+      };
+      legend.addTo(map);
+
+      const geoCache = new Map();
+      const activeLayers = new Map();
+      const selectedUFs = new Set();
+      let records = new Map();
+      let updatedLabel = "desconhecida";
+      let sourceUrl = "https://sistema.adaptabrasil.mcti.gov.br/";
+      let dataError = "";
+
+      const statusEl = document.getElementById("status");
+      const ufListEl = document.getElementById("ufList");
+      const ufSearchEl = document.getElementById("ufSearch");
+      const toggleBtn = document.getElementById("toggleSidebar");
+      const sidebarEl = document.getElementById("sidebar");
+      const footerEl = document.getElementById("sidebarFooter");
+
+      function renderUfList(filter = "") {
+        const q = filter.trim().toLowerCase();
+        const items = UFS.filter(
+          (u) =>
+            !q ||
+            u.sigla.toLowerCase().includes(q) ||
+            u.nome.toLowerCase().includes(q) ||
+            u.regiao.toLowerCase().includes(q)
+        );
+
+        ufListEl.innerHTML = "";
+        for (const uf of items) {
+          const label = document.createElement("label");
+          label.className = "uf-item";
+          const checked = selectedUFs.has(uf.id) ? "checked" : "";
+          label.innerHTML = `
+            <span class="uf-left">
+              <input type="checkbox" data-uf="${uf.id}" ${checked} />
+              <span><strong>${uf.sigla}</strong> · ${uf.nome}</span>
+            </span>
+            <span class="uf-code">${uf.regiao.slice(0, 2).toUpperCase()}</span>
+          `;
+          const checkbox = label.querySelector("input");
+          checkbox.addEventListener("change", () => toggleUF(uf.id, checkbox.checked));
+          ufListEl.appendChild(label);
+        }
+      }
+
+      function updateSummary() {
+        toggleBtn.textContent = `Estados (${selectedUFs.size})`;
+        let totalFeatures = 0;
+        let matchedFeatures = 0;
+
+        for (const layer of activeLayers.values()) {
+          layer.eachLayer((lyr) => {
+            totalFeatures++;
+            const code = normalizeCode(lyr.feature?.properties?.codarea ?? lyr.feature?.id);
+            const rec = records.get(code);
+            if (rec && rec.value !== null && rec.value !== undefined) matchedFeatures++;
           });
         }
-        if (byCode.size > 0) break;
+
+        const chosen = UFS.filter((u) => selectedUFs.has(u.id)).map((u) => u.sigla);
+        footerEl.textContent = chosen.length
+          ? `Ativos: ${chosen.join(", ")} · ${matchedFeatures}/${totalFeatures} municípios com dado`
+          : "Marque 1 ou mais estados ou regiões.";
+
+        if (dataError) {
+          statusEl.innerHTML =
+            `API: <strong>${dataError}</strong> · ` +
+            `Fonte: <a href="${sourceUrl}" target="_blank" rel="noreferrer">AdaptaBrasil</a>`;
+        } else {
+          statusEl.innerHTML =
+            `Atualizado: <strong>${updatedLabel}</strong> · Base API: <strong>${records.size}</strong> mun. · ` +
+            `Fonte: <a href="${sourceUrl}" target="_blank" rel="noreferrer">AdaptaBrasil</a>`;
+        }
       }
 
-      return byCode;
-    }
+      function fitActiveBounds() {
+        const group = L.featureGroup([...activeLayers.values()]);
+        if (group.getLayers().length > 0) {
+          map.fitBounds(group.getBounds().pad(0.05));
+        }
+      }
 
-    const map = L.map("map", { preferCanvas: true }).setView([-14.
+      async function fetchUfGeoJson(ufId) {
+        if (geoCache.has(ufId)) return geoCache.get(ufId);
+        const url = `https://servicodados.ibge.gov.br/api/v3/malhas/estados/${ufId}?intrarregiao=municipio&qualidade=minima&formato=application/vnd.geo+json`;
+        const resp = await fetchWithTimeout(url, 25000);
+        if (!resp.ok) throw new Error(`Malha UF ${ufId} falhou (HTTP ${resp.status})`);
+        const data = await resp.json();
+        geoCache.set(ufId, data);
+        return data;
+      }
+
+      async function toggleUF(ufId, enable, shouldFit = true) {
+        if (enable) {
+          selectedUFs.add(ufId);
+          if (activeLayers.has(ufId)) {
+            updateSummary();
+            return;
+          }
+          footerEl.textContent = `Carregando malha da UF ${ufId}...`;
+          try {
+            const geojson = await fetchUfGeoJson(ufId);
+            if (!selectedUFs.has(ufId)) return;
+
+            const layer = L.geoJSON(geojson, {
+              style: (feature) => {
+                const props = feature.properties || {};
+                const code = normalizeCode(props.codarea ?? props.id ?? feature.id);
+                const rec = records.get(code);
+                return {
+                  fillColor: getAdaptaColor(rec ? rec.value : null),
+                  weight: 0.5,
+                  opacity: 0.85,
+                  color: "#0f172a",
+                  fillOpacity: 0.78,
+                };
+              },
+              onEachFeature: (feature, lyr) => {
+                const props = feature.properties || {};
+                const code = normalizeCode(props.codarea ?? props.id ?? feature.id);
+                const rec = records.get(code);
+                const ufObj = UFS.find((u) => u.id === ufId);
+                const nome = rec?.nome || props.nome || "Município";
+                const ufSigla = rec?.uf || ufObj?.sigla || "";
+                const valText =
+                  rec && rec.value !== null && rec.value !== undefined
+                    ? rec.value.toFixed(3).replace(".", ",")
+                    : "Dado indisponível";
+
+                lyr.bindTooltip(
+                  `<strong>${nome}</strong> (${ufSigla})<br/>IBGE: ${code || "—"}<br/>Valor: ${valText}`,
+                  { sticky: true, className: "adapta-tip" }
+                );
+
+                lyr.on({
+                  mouseover: (e) =>
+                    e.target.setStyle({ weight: 1.8, color: "#ffffff", fillOpacity: 0.92 }),
+                  mouseout: (e) => layer.resetStyle(e.target),
+                });
+              },
+            }).addTo(map);
+
+            activeLayers.set(ufId, layer);
+            if (shouldFit) fitActiveBounds();
+            updateSummary();
+          } catch (err) {
+            selectedUFs.delete(ufId);
+            renderUfList(ufSearchEl.value);
+            footerEl.textContent = `Erro: ${err.message}`;
+          }
+        } else {
+          selectedUFs.delete(ufId);
+          const layer = activeLayers.get(ufId);
+          if (layer) {
+            map.removeLayer(layer);
+            activeLayers.delete(ufId);
+          }
+          updateSummary();
+        }
+      }
+
+      async function selectUFs(ids) {
+        footerEl.textContent = "Carregando estados selecionados...";
+        for (const ufId of ids) {
+          await toggleUF(ufId, true, false);
+        }
+        renderUfList(ufSearchEl.value);
+        fitActiveBounds();
+      }
+
+      toggleBtn.addEventListener("click", () => sidebarEl.classList.toggle("closed"));
+      ufSearchEl.addEventListener("input", (e) => renderUfList(e.target.value));
+
+      document.querySelectorAll("[data-region]").forEach((btn) => {
+        btn.addEventListener("click", () => selectUFs(REGIONS[btn.dataset.region] || []));
+      });
+
+      document.getElementById("btnSelectAll").addEventListener("click", () => {
+        selectUFs(UFS.map((u) => u.id));
+      });
+
+      document.getElementById("btnClear").addEventListener("click", () => {
+        for (const ufId of [...selectedUFs]) toggleUF(ufId, false, false);
+        renderUfList(ufSearchEl.value);
+        map.setView([-14.2, -51.9], 4);
+      });
+
+      renderUfList();
+      updateSummary();
+
+      (async function init() {
+        try {
+          const resp = await fetchWithTimeout("./data/adaptabrasil_2_2020.json", 20000);
+          if (!resp.ok) throw new Error(`JSON HTTP ${resp.status}`);
+          const payload = await resp.json();
+
+          records = extractRecords(payload.mapa ?? payload);
+          sourceUrl = payload.source_url || sourceUrl;
+          if (payload.updated_at) {
+            updatedLabel = new Date(payload.updated_at).toLocaleString("pt-BR");
+          }
+          dataError = "";
+        } catch (err) {
+          dataError = err.name === "AbortError" ? "tempo esgotado" : err.message;
+        }
+        updateSummary();
+        await selectUFs(REGIONS["Sudeste"]);
+      })();
+    }
+  </script>
+</body>
+</html>
