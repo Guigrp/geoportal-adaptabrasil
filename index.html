@@ -195,7 +195,7 @@
     .btn-sm.active {
       background: var(--green-active);
       border-color: var(--text-accent);
-      color: #162104;
+      color: #000000;
       font-weight: 700;
     }
 
@@ -225,11 +225,26 @@
       cursor: pointer;
       font-size: 12.5px;
       border: 1px solid rgba(190, 224, 105, 0.14);
-      transition: background 0.15s ease, border-color 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .uf-item:hover, .mun-item:hover {
       background: var(--green-surface);
       border-color: var(--green-border);
+    }
+    /* Destaque para estados selecionados seguindo o padrão dos botões de região */
+    .uf-item.selected {
+      background: var(--green-active);
+      border-color: var(--text-accent);
+      color: #000000;
+      font-weight: 700;
+    }
+    .uf-item.selected:hover {
+      background: var(--green-active);
+      border-color: #ffffff;
+    }
+    .uf-item.selected .uf-code {
+      color: #000000;
+      font-weight: 700;
     }
     .mun-item {
       flex-direction: column;
@@ -921,7 +936,7 @@
         }
       }
 
-      // Sincroniza o estado visual dos botões de região e "Todos" com os estados ativos.
+      // Sincroniza o estado visual dos botões de região, "Todos" e cards de UF com os estados ativos.
       function syncRegionButtons() {
         document.querySelectorAll("[data-region]").forEach((btn) => {
           const ids = REGIONS[btn.dataset.region] || [];
@@ -934,6 +949,15 @@
         const btnAll = document.getElementById("btnSelectAll");
         btnAll.classList.toggle("active", allSelected);
         btnAll.setAttribute("aria-pressed", String(allSelected));
+
+        // Atualiza destaque visual dos estados já renderizados na lista lateral.
+        ufListEl.querySelectorAll(".uf-item").forEach((item) => {
+          const input = item.querySelector("input[data-uf]");
+          if (!input) return;
+          const isSelected = selectedUFs.has(input.dataset.uf);
+          input.checked = isSelected;
+          item.classList.toggle("selected", isSelected);
+        });
       }
 
       // Remove a camada de destaque de município, se existir.
@@ -993,7 +1017,7 @@
             stripAccents(u.regiao).includes(q)
         );
 
-        ufListEl.innerHTML = ""; // Limpa a lista antes de re renderizar
+        ufListEl.innerHTML = ""; // Limpa a lista antes de re-renderizar
 
         if (q.length >= 2 && munSearchIndex.length > 0) { // Busca municipal a partir de 2 caracteres
           const munMatches = munSearchIndex
@@ -1039,8 +1063,9 @@
 
           for (const uf of ufItems) {
             const label = document.createElement("label");
-            label.className = "uf-item";
-            const checked = selectedUFs.has(uf.id) ? "checked" : "";
+            const isSelected = selectedUFs.has(uf.id);
+            label.className = isSelected ? "uf-item selected" : "uf-item";
+            const checked = isSelected ? "checked" : "";
             const regCode = REGION_CODES[uf.regiao] || uf.regiao.slice(0, 2).toUpperCase(); // Sigla padronizada da região
             label.innerHTML = `
               <span class="uf-left">
@@ -1050,7 +1075,10 @@
               <span class="uf-code">${regCode}</span>
             `;
             const checkbox = label.querySelector("input");
-            checkbox.addEventListener("change", () => toggleUF(uf.id, checkbox.checked));
+            checkbox.addEventListener("change", () => {
+              label.classList.toggle("selected", checkbox.checked);
+              toggleUF(uf.id, checkbox.checked);
+            });
             ufListEl.appendChild(label);
           }
         } else if (q.length >= 2 && ufListEl.children.length === 0) {
