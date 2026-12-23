@@ -234,22 +234,69 @@
       font-size: 12px;
       line-height: 1.35;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      user-select: none;
     }
-    .legend-title { font-weight: 600; margin-bottom: 6px; }
+    .legend-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .legend-title { font-weight: 600; }
+    .legend-toggle-all {
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+    .legend-toggle-all:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
     .legend-row {
       display: flex;
       align-items: center;
-      margin-bottom: 4px;
+      width: 100%;
+      margin-bottom: 3px;
+      padding: 3px 5px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #f8fafc;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: opacity 0.15s ease, background 0.15s ease;
     }
     .legend-row:last-child { margin-bottom: 0; }
+    .legend-row:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .legend-row.inactive {
+      opacity: 0.4;
+      text-decoration: line-through;
+    }
     .legend-swatch {
       display: inline-block;
       width: 14px;
       height: 14px;
-      margin-right: 6px;
-      vertical-align: middle;
+      margin-right: 7px;
       border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 2px;
       flex: 0 0 auto;
+    }
+    .legend-check {
+      margin-left: auto;
+      padding-left: 10px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .legend-row.active .legend-check {
+      color: #7dd3fc;
     }
     .leaflet-tooltip.adapta-tip {
       background: rgba(15, 23, 42, 0.95);
@@ -375,21 +422,24 @@
 
       // Escala oficial de classes do AdaptaBrasil (estresse hídrico)
       const ADAPTA_SCALE = [
-        { min: 0.0, max: 0.19, label: "Muito baixo", color: "#00b050", range: "0,00 a 0,19" },
-        { min: 0.2, max: 0.39, label: "Baixo",       color: "#9ad400", range: "0,20 a 0,39" },
-        { min: 0.4, max: 0.59, label: "Médio",       color: "#f5c800", range: "0,40 a 0,59" },
-        { min: 0.6, max: 0.79, label: "Alto",        color: "#f57c00", range: "0,60 a 0,79" },
-        { min: 0.8, max: 1.0,  label: "Muito alto",  color: "#e00000", range: "0,80 a 1,00" },
+        { key: "muito baixo", label: "Muito baixo", color: "#00b050", range: "0,00 a 0,19" },
+        { key: "baixo",       label: "Baixo",       color: "#9ad400", range: "0,20 a 0,39" },
+        { key: "medio",       label: "Médio",       color: "#f5c800", range: "0,40 a 0,59" },
+        { key: "alto",        label: "Alto",        color: "#f57c00", range: "0,60 a 0,79" },
+        { key: "muito alto",  label: "Muito alto",  color: "#e00000", range: "0,80 a 1,00" },
       ];
+      const NO_DATA_KEY = "sem dado";
       const NO_DATA_COLOR = "#d9d9d9";
+      const ALL_CLASS_KEYS = [...ADAPTA_SCALE.map((b) => b.key), NO_DATA_KEY];
+      const activeClasses = new Set(ALL_CLASS_KEYS);
 
       const CLASS_TO_COLOR = {
         "muito baixo": "#00b050",
         "baixo": "#9ad400",
-        "médio": "#f5c800",
         "medio": "#f5c800",
         "alto": "#f57c00",
         "muito alto": "#e00000",
+        "sem dado": NO_DATA_COLOR,
       };
 
       function stripAccents(str) {
@@ -417,30 +467,56 @@
         return Number.isFinite(num) ? num : null;
       }
 
-      function getAdaptaColor(record) {
-        if (!record) return NO_DATA_COLOR;
+      function getClasseKey(record) {
+        if (!record) return NO_DATA_KEY;
         if (record.classe) {
-          const key = String(record.classe).trim().toLowerCase();
-          if (CLASS_TO_COLOR[key]) return CLASS_TO_COLOR[key];
+          const norm = stripAccents(record.classe);
+          if (norm.includes("muito baixo")) return "muito baixo";
+          if (norm.includes("muito alto")) return "muito alto";
+          if (norm === "baixo") return "baixo";
+          if (norm === "medio") return "medio";
+          if (norm === "alto") return "alto";
         }
         const v = parsePtNumber(record.value);
-        if (v === null) return NO_DATA_COLOR;
-        if (v < 0.2) return ADAPTA_SCALE[0].color;
-        if (v < 0.4) return ADAPTA_SCALE[1].color;
-        if (v < 0.6) return ADAPTA_SCALE[2].color;
-        if (v < 0.8) return ADAPTA_SCALE[3].color;
-        return ADAPTA_SCALE[4].color;
+        if (v === null) return NO_DATA_KEY;
+        if (v < 0.2) return "muito baixo";
+        if (v < 0.4) return "baixo";
+        if (v < 0.6) return "medio";
+        if (v < 0.8) return "alto";
+        return "muito alto";
+      }
+
+      function getAdaptaColor(record) {
+        const key = getClasseKey(record);
+        return CLASS_TO_COLOR[key] || NO_DATA_COLOR;
       }
 
       function getClasseLabel(record) {
         if (record?.classe) return String(record.classe).trim();
-        const v = parsePtNumber(record?.value);
-        if (v === null) return "Dado indisponível";
-        if (v < 0.2) return "Muito baixo";
-        if (v < 0.4) return "Baixo";
-        if (v < 0.6) return "Médio";
-        if (v < 0.8) return "Alto";
-        return "Muito alto";
+        const key = getClasseKey(record);
+        const found = ADAPTA_SCALE.find((b) => b.key === key);
+        return found ? found.label : "Dado indisponível";
+      }
+
+      function getMunicipalityStyle(record) {
+        const key = getClasseKey(record);
+        if (!activeClasses.has(key)) {
+          return {
+            fillColor: "transparent",
+            fillOpacity: 0,
+            weight: 0,
+            opacity: 0,
+            interactive: false,
+          };
+        }
+        return {
+          fillColor: CLASS_TO_COLOR[key] || NO_DATA_COLOR,
+          weight: 0.35,
+          opacity: 0.65,
+          color: "#1e293b",
+          fillOpacity: 0.82,
+          interactive: true,
+        };
       }
 
       function normalizeCode(raw) {
@@ -539,12 +615,10 @@
 
       const map = L.map("map", { preferCanvas: true }).setView([-14.2, -51.9], 4);
 
-      // Pane dedicado para contornos estaduais acima dos municípios, sem interceptar cliques/hover
       map.createPane("stateBorderPane");
       map.getPane("stateBorderPane").style.zIndex = 450;
       map.getPane("stateBorderPane").style.pointerEvents = "none";
 
-      // Pane para destaque de município pesquisado
       map.createPane("highlightPane");
       map.getPane("highlightPane").style.zIndex = 460;
       map.getPane("highlightPane").style.pointerEvents = "none";
@@ -578,19 +652,6 @@
       };
       northControl.addTo(map);
 
-      const legend = L.control({ position: "bottomleft" });
-      legend.onAdd = function () {
-        const div = L.DomUtil.create("div", "legend");
-        let html = `<div class="legend-title">Índice de risco de impacto do estresse hídrico</div>`;
-        for (const b of ADAPTA_SCALE) {
-          html += `<div class="legend-row"><span class="legend-swatch" style="background:${b.color}"></span><span>${b.label} (${b.range})</span></div>`;
-        }
-        html += `<div class="legend-row"><span class="legend-swatch" style="background:${NO_DATA_COLOR}"></span><span>Dado indisponível</span></div>`;
-        div.innerHTML = html;
-        return div;
-      };
-      legend.addTo(map);
-
       const geoCache = new Map();
       const stateBorderCache = new Map();
       const activeLayers = new Map();
@@ -602,6 +663,97 @@
       let updatedLabel = "desconhecida";
       let sourceUrl = "https://sistema.adaptabrasil.mcti.gov.br/";
       let dataError = "";
+
+      function applyClassFilterToLayers() {
+        for (const layer of activeLayers.values()) {
+          layer.eachLayer((lyr) => {
+            const props = lyr.feature?.properties || {};
+            const code = normalizeCode(props.codarea ?? props.id ?? lyr.feature?.id);
+            const rec = records.get(code);
+            const style = getMunicipalityStyle(rec);
+            lyr.setStyle(style);
+            if (!style.interactive) {
+              lyr.closeTooltip();
+            }
+          });
+        }
+      }
+
+      const legend = L.control({ position: "bottomleft" });
+      legend.onAdd = function () {
+        const div = L.DomUtil.create("div", "legend");
+        L.DomEvent.disableClickPropagation(div);
+        L.DomEvent.disableScrollPropagation(div);
+
+        const header = document.createElement("div");
+        header.className = "legend-header";
+        header.innerHTML = `
+          <span class="legend-title">Índice de risco de impacto do estresse hídrico</span>
+          <button type="button" class="legend-toggle-all" id="legendToggleAll">Ocultar</button>
+        `;
+        div.appendChild(header);
+
+        const items = [
+          ...ADAPTA_SCALE.map((b) => ({
+            key: b.key,
+            color: b.color,
+            text: `${b.label} (${b.range})`,
+          })),
+          { key: NO_DATA_KEY, color: NO_DATA_COLOR, text: "Dado indisponível" },
+        ];
+
+        const syncLegendUI = () => {
+          div.querySelectorAll(".legend-row").forEach((row) => {
+            const isActive = activeClasses.has(row.dataset.classKey);
+            row.classList.toggle("active", isActive);
+            row.classList.toggle("inactive", !isActive);
+            row.setAttribute("aria-pressed", String(isActive));
+            const icon = row.querySelector(".legend-check");
+            if (icon) icon.textContent = isActive ? "✓" : "—";
+          });
+          const toggleAllBtn = div.querySelector("#legendToggleAll");
+          if (toggleAllBtn) {
+            toggleAllBtn.textContent =
+              activeClasses.size === ALL_CLASS_KEYS.length ? "Ocultar" : "Mostrar todas";
+          }
+        };
+
+        for (const item of items) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "legend-row active";
+          btn.dataset.classKey = item.key;
+          btn.innerHTML = `
+            <span class="legend-swatch" style="background:${item.color}"></span>
+            <span>${item.text}</span>
+            <span class="legend-check">✓</span>
+          `;
+          btn.addEventListener("click", () => {
+            if (activeClasses.has(item.key)) {
+              activeClasses.delete(item.key);
+            } else {
+              activeClasses.add(item.key);
+            }
+            syncLegendUI();
+            applyClassFilterToLayers();
+          });
+          div.appendChild(btn);
+        }
+
+        header.querySelector("#legendToggleAll").addEventListener("click", () => {
+          if (activeClasses.size === ALL_CLASS_KEYS.length) {
+            activeClasses.clear();
+          } else {
+            ALL_CLASS_KEYS.forEach((k) => activeClasses.add(k));
+          }
+          syncLegendUI();
+          applyClassFilterToLayers();
+        });
+
+        syncLegendUI();
+        return div;
+      };
+      legend.addTo(map);
 
       const statusEl = document.getElementById("status");
       const ufListEl = document.getElementById("ufList");
@@ -659,6 +811,19 @@
         if (!selectedUFs.has(item.ufId)) {
           await toggleUF(item.ufId, true, false);
           renderUfList(ufSearchEl.value);
+        }
+        const classKey = getClasseKey(item.rec);
+        if (!activeClasses.has(classKey)) {
+          activeClasses.add(classKey);
+          applyClassFilterToLayers();
+          const row = document.querySelector(`.legend-row[data-class-key="${classKey}"]`);
+          if (row) {
+            row.classList.add("active");
+            row.classList.remove("inactive");
+            row.setAttribute("aria-pressed", "true");
+            const icon = row.querySelector(".legend-check");
+            if (icon) icon.textContent = "✓";
+          }
         }
         const ufLayer = activeLayers.get(item.ufId);
         if (!ufLayer) return;
@@ -845,13 +1010,7 @@
                 const props = feature.properties || {};
                 const code = normalizeCode(props.codarea ?? props.id ?? feature.id);
                 const rec = records.get(code);
-                return {
-                  fillColor: getAdaptaColor(rec),
-                  weight: 0.35,
-                  opacity: 0.65,
-                  color: "#1e293b",
-                  fillOpacity: 0.82,
-                };
+                return getMunicipalityStyle(rec);
               },
               onEachFeature: (feature, lyr) => {
                 const props = feature.properties || {};
@@ -872,9 +1031,13 @@
                 );
 
                 lyr.on({
-                  mouseover: (e) =>
-                    e.target.setStyle({ weight: 1.8, color: "#ffffff", fillOpacity: 0.94 }),
-                  mouseout: (e) => layer.resetStyle(e.target),
+                  mouseover: (e) => {
+                    if (!activeClasses.has(getClasseKey(rec))) return;
+                    e.target.setStyle({ weight: 1.8, color: "#ffffff", fillOpacity: 0.94 });
+                  },
+                  mouseout: (e) => {
+                    e.target.setStyle(getMunicipalityStyle(rec));
+                  },
                 });
               },
             }).addTo(map);
