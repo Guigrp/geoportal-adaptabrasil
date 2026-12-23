@@ -235,6 +235,7 @@
       line-height: 1.35;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
       user-select: none;
+      min-width: 295px;
     }
     .legend-header {
       display: flex;
@@ -289,14 +290,41 @@
       border-radius: 2px;
       flex: 0 0 auto;
     }
-    .legend-check {
+    .legend-right {
       margin-left: auto;
-      padding-left: 10px;
+      padding-left: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .legend-count {
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 1px 6px;
+      border-radius: 999px;
+      min-width: 30px;
+      text-align: center;
+    }
+    .legend-check {
       font-size: 11px;
       color: #94a3b8;
+      width: 12px;
+      text-align: center;
     }
     .legend-row.active .legend-check {
       color: #7dd3fc;
+    }
+    .legend-footer {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
     }
     .leaflet-tooltip.adapta-tip {
       background: rgba(15, 23, 42, 0.95);
@@ -420,7 +448,6 @@
         "Sul": UFS.filter((u) => u.regiao === "Sul").map((u) => u.id),
       };
 
-      // Escala oficial de classes do AdaptaBrasil (estresse hídrico)
       const ADAPTA_SCALE = [
         { key: "muito baixo", label: "Muito baixo", color: "#00b050", range: "0,00 a 0,19" },
         { key: "baixo",       label: "Baixo",       color: "#9ad400", range: "0,20 a 0,39" },
@@ -663,6 +690,53 @@
       let updatedLabel = "desconhecida";
       let sourceUrl = "https://sistema.adaptabrasil.mcti.gov.br/";
       let dataError = "";
+      let legendDiv = null;
+
+      function updateLegendCountsAndUI() {
+        if (!legendDiv) return;
+        const counts = Object.fromEntries(ALL_CLASS_KEYS.map((k) => [k, 0]));
+        let totalLoaded = 0;
+
+        for (const layer of activeLayers.values()) {
+          layer.eachLayer((lyr) => {
+            totalLoaded++;
+            const props = lyr.feature?.properties || {};
+            const code = normalizeCode(props.codarea ?? props.id ?? lyr.feature?.id);
+            const rec = records.get(code);
+            const key = getClasseKey(rec);
+            counts[key] = (counts[key] || 0) + 1;
+          });
+        }
+
+        let totalVisible = 0;
+        legendDiv.querySelectorAll(".legend-row").forEach((row) => {
+          const key = row.dataset.classKey;
+          const isActive = activeClasses.has(key);
+          const count = isActive ? (counts[key] || 0) : 0;
+          totalVisible += count;
+
+          row.classList.toggle("active", isActive);
+          row.classList.toggle("inactive", !isActive);
+          row.setAttribute("aria-pressed", String(isActive));
+
+          const countEl = row.querySelector(".legend-count");
+          if (countEl) countEl.textContent = count.toLocaleString("pt-BR");
+
+          const icon = row.querySelector(".legend-check");
+          if (icon) icon.textContent = isActive ? "✓" : "—";
+        });
+
+        const toggleAllBtn = legendDiv.querySelector("#legendToggleAll");
+        if (toggleAllBtn) {
+          toggleAllBtn.textContent =
+            activeClasses.size === ALL_CLASS_KEYS.length ? "Ocultar" : "Mostrar todas";
+        }
+
+        const totalEl = legendDiv.querySelector("#legendTotal");
+        if (totalEl) {
+          totalEl.textContent = `${totalVisible.toLocaleString("pt-BR")} / ${totalLoaded.toLocaleString("pt-BR")}`;
+        }
+      }
 
       function applyClassFilterToLayers() {
         for (const layer of activeLayers.values()) {
@@ -677,11 +751,13 @@
             }
           });
         }
+        updateLegendCountsAndUI();
       }
 
       const legend = L.control({ position: "bottomleft" });
       legend.onAdd = function () {
         const div = L.DomUtil.create("div", "legend");
+        legendDiv = div;
         L.DomEvent.disableClickPropagation(div);
         L.DomEvent.disableScrollPropagation(div);
 
@@ -702,22 +778,6 @@
           { key: NO_DATA_KEY, color: NO_DATA_COLOR, text: "Dado indisponível" },
         ];
 
-        const syncLegendUI = () => {
-          div.querySelectorAll(".legend-row").forEach((row) => {
-            const isActive = activeClasses.has(row.dataset.classKey);
-            row.classList.toggle("active", isActive);
-            row.classList.toggle("inactive", !isActive);
-            row.setAttribute("aria-pressed", String(isActive));
-            const icon = row.querySelector(".legend-check");
-            if (icon) icon.textContent = isActive ? "✓" : "—";
-          });
-          const toggleAllBtn = div.querySelector("#legendToggleAll");
-          if (toggleAllBtn) {
-            toggleAllBtn.textContent =
-              activeClasses.size === ALL_CLASS_KEYS.length ? "Ocultar" : "Mostrar todas";
-          }
-        };
-
         for (const item of items) {
           const btn = document.createElement("button");
           btn.type = "button";
@@ -726,7 +786,10 @@
           btn.innerHTML = `
             <span class="legend-swatch" style="background:${item.color}"></span>
             <span>${item.text}</span>
-            <span class="legend-check">✓</span>
+            <span class="legend-right">
+              <span class="legend-count">0</span>
+              <span class="legend-check">✓</span>
+            </span>
           `;
           btn.addEventListener("click", () => {
             if (activeClasses.has(item.key)) {
@@ -734,11 +797,18 @@
             } else {
               activeClasses.add(item.key);
             }
-            syncLegendUI();
             applyClassFilterToLayers();
           });
           div.appendChild(btn);
         }
+
+        const footer = document.createElement("div");
+        footer.className = "legend-footer";
+        footer.innerHTML = `
+          <span>Municípios visíveis no mapa</span>
+          <strong id="legendTotal">0 / 0</strong>
+        `;
+        div.appendChild(footer);
 
         header.querySelector("#legendToggleAll").addEventListener("click", () => {
           if (activeClasses.size === ALL_CLASS_KEYS.length) {
@@ -746,11 +816,10 @@
           } else {
             ALL_CLASS_KEYS.forEach((k) => activeClasses.add(k));
           }
-          syncLegendUI();
           applyClassFilterToLayers();
         });
 
-        syncLegendUI();
+        updateLegendCountsAndUI();
         return div;
       };
       legend.addTo(map);
@@ -816,14 +885,6 @@
         if (!activeClasses.has(classKey)) {
           activeClasses.add(classKey);
           applyClassFilterToLayers();
-          const row = document.querySelector(`.legend-row[data-class-key="${classKey}"]`);
-          if (row) {
-            row.classList.add("active");
-            row.classList.remove("inactive");
-            row.setAttribute("aria-pressed", "true");
-            const icon = row.querySelector(".legend-check");
-            if (icon) icon.textContent = "✓";
-          }
         }
         const ufLayer = activeLayers.get(item.ufId);
         if (!ufLayer) return;
@@ -959,6 +1020,8 @@
             `Atualizado: <strong>${updatedLabel}</strong> · Base API: <strong>${records.size}</strong> mun. · ` +
             `Fonte: <a href="${sourceUrl}" target="_blank" rel="noreferrer">AdaptaBrasil</a>`;
         }
+
+        updateLegendCountsAndUI();
       }
 
       function fitActiveBounds() {
