@@ -1045,7 +1045,7 @@
             label.innerHTML = `
               <span class="uf-left">
                 <input type="checkbox" data-uf="${uf.id}" ${checked} />
-                <span><strong>${uf.sigla}</strong> · ${uf.nome}</span>
+                <span><strong>${uf.sigla}</strong> - ${uf.nome}</span>
               </span>
               <span class="uf-code">${regCode}</span>
             `;
@@ -1080,16 +1080,16 @@
 
         const chosen = UFS.filter((u) => selectedUFs.has(u.id)).map((u) => u.sigla);
         footerEl.textContent = chosen.length
-          ? `Ativos: ${chosen.join(", ")} · ${matchedFeatures}/${totalFeatures} municípios com dado`
+          ? `Ativos: ${chosen.join(", ")} - ${matchedFeatures}/${totalFeatures} municípios com dado`
           : "Marque 1 ou mais estados ou regiões.";
 
         if (dataError) {
           statusEl.innerHTML =
-            `API: <strong>${dataError}</strong> · ` +
+            `API: <strong>${dataError}</strong> - ` +
             `Fonte: <a href="${sourceUrl}" target="_blank" rel="noreferrer">AdaptaBrasil</a>`;
         } else {
           statusEl.innerHTML =
-            `Atualizado: <strong>${updatedLabel}</strong> · Base API: <strong>${records.size}</strong> mun. · ` +
+            `Atualizado: <strong>${updatedLabel}</strong> - Base API: <strong>${records.size}</strong> mun. - ` +
             `Fonte: <a href="${sourceUrl}" target="_blank" rel="noreferrer">AdaptaBrasil</a>`;
         }
 
