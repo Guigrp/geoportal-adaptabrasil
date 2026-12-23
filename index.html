@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geoportal AdaptaBrasil — Regiões e UFs</title>
+  <title>Geoportal AdaptaBrasil — Risco de Estresse Hídrico</title>
   <link
     id="leaflet-css"
     rel="stylesheet"
@@ -32,7 +32,7 @@
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-      max-width: min(440px, calc(100vw - 140px));
+      max-width: min(460px, calc(100vw - 140px));
     }
     .topbar h1 {
       margin: 0 0 3px;
@@ -50,7 +50,7 @@
     }
 
     .leaflet-top.leaflet-left {
-      top: 86px;
+      top: 96px;
       left: 12px;
     }
 
@@ -157,8 +157,15 @@
       color: #f8fafc;
       font-size: 11.5px;
       cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
     .btn-sm:hover { background: #334155; }
+    .btn-sm.active {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #ffffff;
+      font-weight: 600;
+    }
 
     .uf-list {
       flex: 1;
@@ -224,7 +231,7 @@
 </head>
 <body>
   <div class="topbar">
-    <h1>Geoportal AdaptaBrasil</h1>
+    <h1>Índice de risco de impacto do estresse hídrico</h1>
     <div class="meta" id="status">A carregar dados da API...</div>
   </div>
 
@@ -332,21 +339,31 @@
         "Sul": UFS.filter((u) => u.regiao === "Sul").map((u) => u.id),
       };
 
+      // Escala oficial de classes do AdaptaBrasil (estresse hídrico)
       const ADAPTA_SCALE = [
-        { min: 0.0, max: 0.19, label: "Muito baixo (0,00 a 0,19)", color: "#2b83ba" },
-        { min: 0.2, max: 0.39, label: "Baixo (0,20 a 0,39)",       color: "#9ad400" },
-        { min: 0.4, max: 0.59, label: "Médio (0,40 a 0,59)",       color: "#f5c800" },
-        { min: 0.6, max: 0.79, label: "Alto (0,60 a 0,79)",        color: "#f57c00" },
-        { min: 0.8, max: 1.0,  label: "Muito alto (0,80 a 1,00)",  color: "#e00000" },
+        { min: 0.0, max: 0.19, label: "Muito baixo", color: "#00b050", range: "0,00 a 0,19" },
+        { min: 0.2, max: 0.39, label: "Baixo",       color: "#9ad400", range: "0,20 a 0,39" },
+        { min: 0.4, max: 0.59, label: "Médio",       color: "#f5c800", range: "0,40 a 0,59" },
+        { min: 0.6, max: 0.79, label: "Alto",        color: "#f57c00", range: "0,60 a 0,79" },
+        { min: 0.8, max: 1.0,  label: "Muito alto",  color: "#e00000", range: "0,80 a 1,00" },
       ];
       const NO_DATA_COLOR = "#d9d9d9";
+
+      const CLASS_TO_COLOR = {
+        "muito baixo": "#00b050",
+        "baixo": "#9ad400",
+        "médio": "#f5c800",
+        "medio": "#f5c800",
+        "alto": "#f57c00",
+        "muito alto": "#e00000",
+      };
 
       function parsePtNumber(raw) {
         if (raw === null || raw === undefined || raw === "") return null;
         if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
         if (typeof raw === "object") {
           const candidate =
-            raw.valor ?? raw.val ?? raw.indice ?? raw.score ?? raw.value ?? raw.media;
+            raw.value ?? raw.valor ?? raw.val ?? raw.indice ?? raw.score ?? raw.media;
           return parsePtNumber(candidate);
         }
         const str = String(raw).trim();
@@ -358,8 +375,13 @@
         return Number.isFinite(num) ? num : null;
       }
 
-      function getAdaptaColor(value) {
-        const v = parsePtNumber(value);
+      function getAdaptaColor(record) {
+        if (!record) return NO_DATA_COLOR;
+        if (record.classe) {
+          const key = String(record.classe).trim().toLowerCase();
+          if (CLASS_TO_COLOR[key]) return CLASS_TO_COLOR[key];
+        }
+        const v = parsePtNumber(record.value);
         if (v === null) return NO_DATA_COLOR;
         if (v < 0.2) return ADAPTA_SCALE[0].color;
         if (v < 0.4) return ADAPTA_SCALE[1].color;
@@ -368,23 +390,56 @@
         return ADAPTA_SCALE[4].color;
       }
 
+      function getClasseLabel(record) {
+        if (record?.classe) return String(record.classe).trim();
+        const v = parsePtNumber(record?.value);
+        if (v === null) return "Dado indisponível";
+        if (v < 0.2) return "Muito baixo";
+        if (v < 0.4) return "Baixo";
+        if (v < 0.6) return "Médio";
+        if (v < 0.8) return "Alto";
+        return "Muito alto";
+      }
+
       function normalizeCode(raw) {
         if (raw === null || raw === undefined) return "";
         const digits = String(raw).replace(/\D/g, "");
         return digits.length >= 7 ? digits.slice(0, 7) : digits;
       }
 
-      function extractRecords(mapaJson) {
-        const byCode = new Map();
-        if (!mapaJson || typeof mapaJson !== "object") return byCode;
+      function findFirstRecordsArray(root, depth = 0) {
+        if (!root || typeof root !== "object" || depth > 4) return null;
+        if (Array.isArray(root)) {
+          if (root.length && typeof root[0] === "object") return root;
+          return null;
+        }
+        for (const key of ["data", "municipios", "mapa", "items", "itens", "features", "results"]) {
+          if (root[key] !== undefined) {
+            const found = findFirstRecordsArray(root[key], depth + 1);
+            if (found) return found;
+          }
+        }
+        for (const val of Object.values(root)) {
+          if (val && typeof val === "object") {
+            const found = findFirstRecordsArray(val, depth + 1);
+            if (found) return found;
+          }
+        }
+        return null;
+      }
 
-        if (!Array.isArray(mapaJson)) {
-          for (const [key, val] of Object.entries(mapaJson)) {
+      function extractRecords(payload) {
+        const byCode = new Map();
+        const source = payload?.mapa ?? payload;
+
+        if (source && typeof source === "object" && !Array.isArray(source)) {
+          for (const [key, val] of Object.entries(source)) {
             const code = normalizeCode(key);
-            if (code.length === 7) {
+            if (code.length === 7 && (typeof val === "number" || typeof val === "string" || (val && typeof val === "object"))) {
               byCode.set(code, {
                 value: parsePtNumber(val),
-                nome: val?.nome ?? val?.nm_mun ?? val?.municipio ?? null,
+                classe: val?.Classe ?? val?.classe ?? null,
+                nome: val?.name ?? val?.nome ?? val?.nm_mun ?? val?.municipio ?? null,
                 uf: val?.uf ?? val?.sigla_uf ?? null,
               });
             }
@@ -392,51 +447,43 @@
           if (byCode.size > 0) return byCode;
         }
 
-        const candidates = Array.isArray(mapaJson)
-          ? [mapaJson]
-          : [mapaJson.data, mapaJson.municipios, mapaJson.itens, mapaJson.features].filter(
-              Array.isArray
-            );
+        const list = findFirstRecordsArray(source) || findFirstRecordsArray(payload) || [];
+        for (const item of list) {
+          if (!item || typeof item !== "object") continue;
+          const props = item.properties && typeof item.properties === "object" ? item.properties : item;
+          const rawCode =
+            props.geocod_ibge ??
+            props.geocodigo ??
+            props.cd_mun ??
+            props.codigo_ibge ??
+            props.cod_ibge ??
+            props.codigo ??
+            props.municipio_id ??
+            props.id_municipio ??
+            item.id;
+          const code = normalizeCode(rawCode);
+          if (code.length !== 7) continue;
 
-        for (const list of candidates) {
-          for (const item of list) {
-            if (!item || typeof item !== "object") continue;
-            const rawCode =
-              item.geocodigo ??
-              item.cd_mun ??
-              item.codigo_ibge ??
-              item.cod_ibge ??
-              item.codigo ??
-              item.municipio_id ??
-              item.id_municipio ??
-              item.id;
-            const code = normalizeCode(rawCode);
-            if (code.length !== 7) continue;
+          const rawVal =
+            props.value ??
+            props.valor ??
+            props.val ??
+            props.indice ??
+            props.score ??
+            props.media ??
+            null;
 
-            const rawVal =
-              item.valor ??
-              item.val ??
-              item.indice ??
-              item.score ??
-              item.value ??
-              item.media ??
-              item.dado ??
-              item.risco ??
-              item.resultado ??
-              null;
-
-            byCode.set(code, {
-              value: parsePtNumber(rawVal),
-              nome: item.nome ?? item.nm_mun ?? item.municipio ?? item.nome_municipio ?? null,
-              uf: item.uf ?? item.sigla_uf ?? null,
-            });
-          }
-          if (byCode.size > 0) break;
+          byCode.set(code, {
+            value: parsePtNumber(rawVal),
+            classe: props.Classe ?? props.classe ?? null,
+            nome: props.name ?? props.nome ?? props.nm_mun ?? props.municipio ?? null,
+            uf: props.uf ?? props.sigla_uf ?? null,
+          });
         }
         return byCode;
       }
 
-      async function fetchWithTimeout(url, timeoutMs = 20000) {
+      async function fetchWithTimeout(url, timeoutMs = 25000) {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), timeoutMs);
         try {
@@ -456,14 +503,13 @@
         }
       ).addTo(map);
 
-      esriLayer.on("tileerror", () => {
-        if (!map.hasLayer(osmFallback)) osmFallback.addTo(map);
-      });
-
       const osmFallback = L.tileLayer(
         "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         { attribution: "&copy; OpenStreetMap", maxZoom: 18 }
       );
+      esriLayer.on("tileerror", () => {
+        if (!map.hasLayer(osmFallback)) osmFallback.addTo(map);
+      });
 
       const northControl = L.control({ position: "bottomright" });
       northControl.onAdd = function () {
@@ -481,9 +527,9 @@
       const legend = L.control({ position: "bottomleft" });
       legend.onAdd = function () {
         const div = L.DomUtil.create("div", "legend");
-        let html = `<div class="legend-title">Escala AdaptaBrasil</div>`;
+        let html = `<div class="legend-title">Índice de risco de impacto do estresse hídrico</div>`;
         for (const b of ADAPTA_SCALE) {
-          html += `<div class="legend-row"><span class="legend-swatch" style="background:${b.color}"></span><span>${b.label}</span></div>`;
+          html += `<div class="legend-row"><span class="legend-swatch" style="background:${b.color}"></span><span>${b.label} (${b.range})</span></div>`;
         }
         html += `<div class="legend-row"><span class="legend-swatch" style="background:${NO_DATA_COLOR}"></span><span>Dado indisponível</span></div>`;
         div.innerHTML = html;
@@ -505,6 +551,20 @@
       const toggleBtn = document.getElementById("toggleSidebar");
       const sidebarEl = document.getElementById("sidebar");
       const footerEl = document.getElementById("sidebarFooter");
+
+      function syncRegionButtons() {
+        document.querySelectorAll("[data-region]").forEach((btn) => {
+          const ids = REGIONS[btn.dataset.region] || [];
+          const allActive = ids.length > 0 && ids.every((id) => selectedUFs.has(id));
+          btn.classList.toggle("active", allActive);
+          btn.setAttribute("aria-pressed", String(allActive));
+        });
+        const allIds = UFS.map((u) => u.id);
+        const allSelected = allIds.every((id) => selectedUFs.has(id));
+        const btnAll = document.getElementById("btnSelectAll");
+        btnAll.classList.toggle("active", allSelected);
+        btnAll.setAttribute("aria-pressed", String(allSelected));
+      }
 
       function renderUfList(filter = "") {
         const q = filter.trim().toLowerCase();
@@ -536,6 +596,8 @@
 
       function updateSummary() {
         toggleBtn.textContent = `Estados (${selectedUFs.size})`;
+        syncRegionButtons();
+
         let totalFeatures = 0;
         let matchedFeatures = 0;
 
@@ -544,7 +606,7 @@
             totalFeatures++;
             const code = normalizeCode(lyr.feature?.properties?.codarea ?? lyr.feature?.id);
             const rec = records.get(code);
-            if (rec && rec.value !== null && rec.value !== undefined) matchedFeatures++;
+            if (rec && (rec.value !== null || rec.classe)) matchedFeatures++;
           });
         }
 
@@ -568,6 +630,8 @@
         const group = L.featureGroup([...activeLayers.values()]);
         if (group.getLayers().length > 0) {
           map.fitBounds(group.getBounds().pad(0.05));
+        } else {
+          map.setView([-14.2, -51.9], 4);
         }
       }
 
@@ -599,11 +663,11 @@
                 const code = normalizeCode(props.codarea ?? props.id ?? feature.id);
                 const rec = records.get(code);
                 return {
-                  fillColor: getAdaptaColor(rec ? rec.value : null),
+                  fillColor: getAdaptaColor(rec),
                   weight: 0.5,
                   opacity: 0.85,
                   color: "#0f172a",
-                  fillOpacity: 0.78,
+                  fillOpacity: 0.82,
                 };
               },
               onEachFeature: (feature, lyr) => {
@@ -613,19 +677,20 @@
                 const ufObj = UFS.find((u) => u.id === ufId);
                 const nome = rec?.nome || props.nome || "Município";
                 const ufSigla = rec?.uf || ufObj?.sigla || "";
+                const classeTxt = getClasseLabel(rec);
                 const valText =
                   rec && rec.value !== null && rec.value !== undefined
                     ? rec.value.toFixed(3).replace(".", ",")
                     : "Dado indisponível";
 
                 lyr.bindTooltip(
-                  `<strong>${nome}</strong> (${ufSigla})<br/>IBGE: ${code || "—"}<br/>Valor: ${valText}`,
+                  `<strong>${nome}</strong> (${ufSigla})<br/>IBGE: ${code || "—"}<br/>Classe: ${classeTxt}<br/>Valor: ${valText}`,
                   { sticky: true, className: "adapta-tip" }
                 );
 
                 lyr.on({
                   mouseover: (e) =>
-                    e.target.setStyle({ weight: 1.8, color: "#ffffff", fillOpacity: 0.92 }),
+                    e.target.setStyle({ weight: 1.8, color: "#ffffff", fillOpacity: 0.94 }),
                   mouseout: (e) => layer.resetStyle(e.target),
                 });
               },
@@ -650,7 +715,16 @@
         }
       }
 
-      async function selectUFs(ids) {
+      async function toggleRegion(ids) {
+        const allActive = ids.length > 0 && ids.every((id) => selectedUFs.has(id));
+        if (allActive) {
+          for (const ufId of ids) {
+            await toggleUF(ufId, false, false);
+          }
+          renderUfList(ufSearchEl.value);
+          fitActiveBounds();
+          return;
+        }
         footerEl.textContent = "Carregando estados selecionados...";
         for (const ufId of ids) {
           await toggleUF(ufId, true, false);
@@ -663,11 +737,11 @@
       ufSearchEl.addEventListener("input", (e) => renderUfList(e.target.value));
 
       document.querySelectorAll("[data-region]").forEach((btn) => {
-        btn.addEventListener("click", () => selectUFs(REGIONS[btn.dataset.region] || []));
+        btn.addEventListener("click", () => toggleRegion(REGIONS[btn.dataset.region] || []));
       });
 
       document.getElementById("btnSelectAll").addEventListener("click", () => {
-        selectUFs(UFS.map((u) => u.id));
+        toggleRegion(UFS.map((u) => u.id));
       });
 
       document.getElementById("btnClear").addEventListener("click", () => {
@@ -681,11 +755,11 @@
 
       (async function init() {
         try {
-          const resp = await fetchWithTimeout("./data/adaptabrasil_2_2020.json", 20000);
+          const resp = await fetchWithTimeout("./data/adaptabrasil_2_2020.json", 25000);
           if (!resp.ok) throw new Error(`JSON HTTP ${resp.status}`);
           const payload = await resp.json();
 
-          records = extractRecords(payload.mapa ?? payload);
+          records = extractRecords(payload);
           sourceUrl = payload.source_url || sourceUrl;
           if (payload.updated_at) {
             updatedLabel = new Date(payload.updated_at).toLocaleString("pt-BR");
@@ -695,7 +769,7 @@
           dataError = err.name === "AbortError" ? "tempo esgotado" : err.message;
         }
         updateSummary();
-        await selectUFs(REGIONS["Sudeste"]);
+        await toggleRegion(REGIONS["Sudeste"]);
       })();
     }
   </script>
